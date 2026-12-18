@@ -26,6 +26,7 @@ def main():
     parser.add_argument("--demo", action="store_true")
     parser.add_argument("--reference", metavar="FILE")
     parser.add_argument("--answer", metavar="FILE")
+    parser.add_argument("--question", help="Customer question for display only")
     parser.add_argument(
         "--required", metavar="FILE", help="One required policy line per row"
     )
@@ -36,7 +37,13 @@ def main():
     if args.verbose:
         logging.getLogger("grounded").setLevel(logging.INFO)
     if args.demo:
-        if args.live or args.reference or args.answer or args.required:
+        if (
+            args.live
+            or args.reference
+            or args.answer
+            or args.required
+            or args.question is not None
+        ):
             parser.error("--demo runs alone and offline")
         reference = read("data/policies/returns.txt", 20000)
         cases = json.loads(read("data/examples/cases.json", 10000))
@@ -54,13 +61,30 @@ def main():
         return
     if not args.reference or not args.answer:
         parser.error("Supply --reference and --answer or use --demo")
+    if args.question is not None and (
+        not args.question.strip() or len(args.question) > 2000
+    ):
+        parser.error("Question must contain 1 to 2000 characters")
     req = Request(
         reference=read(args.reference, 20000),
         answer=read(args.answer, 4000),
         required=read(args.required, 10020).splitlines() if args.required else [],
     )
     result = check(req, OpenRouter.configured()) if args.live else check(req)
-    print(result.model_dump_json(indent=2))
+    if args.question is None:
+        print(result.model_dump_json(indent=2))
+    else:
+        print(
+            json.dumps(
+                {
+                    "question": args.question.strip(),
+                    "answer": req.answer.strip(),
+                    "groundedness_percent": round(result.groundedness * 100, 2),
+                    **result.model_dump(),
+                },
+                indent=2,
+            )
+        )
 
 
 def run():

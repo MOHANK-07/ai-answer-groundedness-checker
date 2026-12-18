@@ -1,5 +1,0 @@
-{
-  "dependencies": ["."],
-  "graphs": {"groundedness_checker": "grounded.studio:graph"},
-  "env": ".env"
-}

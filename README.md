@@ -72,20 +72,12 @@ Use short English statements. Compound claims and exceptions can be split incorr
 
 Next I would label examples that change one condition at a time, then compare false support rates for the two modes. A claim that extends a premium-only benefit to all customers would be a priority case.
 
-## Test the agent in LangSmith Studio
+## Show a question and percentage
 
-Create a private `.env` from `.env.example` if you do not already have one. From the repository root run
+Choose a file from [12 sample answers](data/answers). The question is a display label only. It stays local and does not affect scoring.
 
 ```sh
-uv run --locked --group studio langgraph dev
+uv run --locked python -m grounded --reference data/policies/returns.txt --answer data/answers/12_combined.txt --question "Who pays return postage, how long do refunds take, and do I get store credit?"
 ```
 
-Open [Studio](https://smith.langchain.com/studio/?baseUrl=http://127.0.0.1:2024), select **AI Answer Groundedness Checker** and start a fresh thread. Choose one of the 12 samples in [data/answers](data/answers), leave the answer blank, and submit. Try this input in JSON mode.
-
-```json
-{"sample":"12_combined","live":false}
-```
-
-Expect four claims and a score of 0.25. Switch `live` on to use OpenRouter. Paste your own answer to override the sample. The reference defaults to the lamp policy. Example 10 also checks for omitted postage information. Use a new thread for each independent test.
-
-Studio runs on your machine and may store history locally. To save Studio traces in LangSmith, set `LANGSMITH_API_KEY`, `LANGSMITH_PROJECT` and `LANGSMITH_TRACING=true` in the private file, then restart the server. Traces include inputs and outputs even in offline evaluation mode. Use fictional data. Set tracing to false and restart to disable cloud logging. The standalone CLI still disables tracing.
+Append `--live` to verify with OpenRouter. The percentage counts supported claims out of all evaluated claims. It does not measure how completely the answer addresses the question.

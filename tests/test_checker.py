@@ -84,3 +84,30 @@ def test_cli_redaction(monkeypatch, tmp_path, capsys):
     assert run() == 2
     captured = capsys.readouterr()
     assert not captured.out and "PRIVATE" not in captured.err
+
+
+@pytest.mark.parametrize(
+    "answer", sorted((DATA / "answers").glob("*.txt")), ids=lambda p: p.stem
+)
+def test_question_report(answer, monkeypatch, capsys):
+    question = "What is the return policy?"
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "grounded",
+            "--reference",
+            str(DATA / "policies/returns.txt"),
+            "--answer",
+            str(answer),
+            "--question",
+            question,
+        ],
+    )
+    assert run() == 0
+    report = json.loads(capsys.readouterr().out)
+    assert report["question"] == question
+    assert report["answer"] == answer.read_text().strip()
+    assert report["groundedness_percent"] == round(report["groundedness"] * 100, 2)
+    if answer.stem == "12_combined":
+        assert report["groundedness_percent"] == 25
