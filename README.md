@@ -1,6 +1,28 @@
-# AI Answer Groundedness Checker
+# GroundCheck
 
 Check each statement in a support answer against a policy. The CLI prints JSON with the original claims, verdicts, policy excerpts, a score from 0 to 1, and any missing required facts. The same Python function can serve a future UI.
+
+## Run the web app
+
+Use Python 3.11+, uv, Node.js 22.12+ and npm. Run these commands from the repository root.
+
+```sh
+npm --prefix frontend ci
+npm --prefix frontend run build
+uv run --locked --extra web uvicorn grounded_api.main:app --host 127.0.0.1 --port 8000
+```
+
+Open [GroundCheck](http://127.0.0.1:8000). After the initial build, only the last command is needed. For frontend development, keep the API running and execute `npm --prefix frontend run dev` in another terminal. Vite proxies API calls to port 8000. Rebuild and restart after changing the production bundle.
+
+- **Evaluator** accepts a question and answer or loads an example. The question provides context only. The server reads all four rules from `data/policies/returns.txt` and passes the answer and policy to the existing checker. Expand a claim to inspect its evidence. Required facts appear only when supplied to the checker.
+- **Test Cases** runs the supported, unsupported and mixed fixtures from `data/examples/cases.json`. Questions are display metadata added by the adapter. Pass requires matching ordered verdicts and percentage. An API error is separate from a failed comparison.
+- **Reference Policy** displays the same rules that the checker uses.
+
+The web app selects live mode when OpenRouter credentials and a model are configured in the project root (see below). Live requests may incur charges. To force local evaluation, prefix the server command with `GROUNDCHECK_OFFLINE=1`. A failed live request never silently switches to offline scoring. Keep this local app on loopback. It has no user authentication. Never place API keys in the frontend.
+
+FastAPI exposes GET endpoints at `/api/health`, `/api/policy`, and `/api/test-cases`. POST a JSON object with `question` and `answer` to `/api/evaluate` or run a sample with POST `/api/test-cases/{name}/run`. The adapter adds an overall label from the claim verdicts. If some claims are supported, the answer is partially supported. When none are supported, contradictions take precedence over insufficient evidence. The checker supplies all scores and explanations.
+
+Run component tests with `npm --prefix frontend test`. With the app running in live mode and Google Chrome installed, `node frontend/live-check.mjs` exercises a manual example, all three cases, and error handling. It sends fictional examples to OpenRouter. Use `uv run --locked --extra web pytest -q` for Python tests while developing the app.
 
 ## Run the seven examples
 

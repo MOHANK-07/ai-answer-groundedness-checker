@@ -12,3 +12,6 @@ private/
 
 .langgraph_api/
 .langgraph/
+
+node_modules/
+*.tsbuildinfo
