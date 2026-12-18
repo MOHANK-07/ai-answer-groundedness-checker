@@ -3,10 +3,8 @@ import {
   ChartNoAxesColumn,
   TextCursorInput,
   ChevronDown,
-  Sparkles,
+  ArrowRight,
   RotateCcw,
-  SearchCheck,
-  FileText,
 } from "lucide-react";
 import { api, type Example, type Report } from "./api";
 import { ErrorMessage, Pending, Results } from "./Results";
@@ -25,6 +23,7 @@ export function Evaluator({
   const [record, set] = useState<{ report: Report; rules?: string[] }>();
   const result = record?.rules === custom ? record?.report : undefined;
   const [error, fail] = useState("");
+  const [local, useLocal] = useState(false);
   const [busy, wait] = useState(false);
   function update(q: string, a: string) {
     ask(q);
@@ -51,6 +50,7 @@ export function Evaluator({
         report: await api<Report>("evaluate", {
           question,
           answer,
+          ...(local ? { local: true } : {}),
           additions: custom?.length ? custom : undefined,
         }),
         rules: custom,
@@ -125,8 +125,7 @@ export function Evaluator({
                 <Pending />
               ) : (
                 <>
-                  <Sparkles size={18} />
-                  Evaluate
+                  Evaluate <ArrowRight size={19} />
                 </>
               )}
             </button>
@@ -137,6 +136,15 @@ export function Evaluator({
         <div className="panelTitle">
           <ChartNoAxesColumn />
           <h2>Evaluation results</h2>
+          <small className="ml-auto signal">
+            {busy
+              ? "Running"
+              : result
+                ? result.mode === "live"
+                  ? "Live"
+                  : "Local"
+                : "Standby"}
+          </small>
         </div>
         {result ? (
           <div className="pad">
@@ -144,12 +152,12 @@ export function Evaluator({
           </div>
         ) : (
           <div className="empty">
-            <div className="art" aria-hidden>
-              <FileText size={73} strokeWidth={1.25} />
-              <SearchCheck size={60} strokeWidth={1.85} />
+            <div className="pixelArt" aria-hidden>
               <i />
               <i />
               <i />
+              <i />
+              <img src="/mark.svg" alt="" />
             </div>
             <h3>
               {busy
@@ -168,13 +176,31 @@ export function Evaluator({
           </div>
         )}
       </section>
-      <p className="note lg:col-span-2">
-        {live
-          ? "Live mode sends the answer and policy to OpenRouter."
-          : "Offline mode uses local rules."}{" "}
-        The question is for context only.{" "}
-        {custom?.length ? "Includes " + custom.length + " of your rules." : ""}
-      </p>
+      <div className="bottomLine lg:col-span-2">
+        {live && (
+          <label className="localSwitch">
+            <input
+              type="checkbox"
+              checked={local}
+              disabled={busy}
+              onChange={(e) => {
+                useLocal(e.target.checked);
+                update(question, answer);
+              }}
+            />
+            Instant local check
+          </label>
+        )}
+        <p className="note">
+          {live && !local
+            ? "Live mode sends the answer and policy to OpenRouter."
+            : "Offline mode uses local rules."}{" "}
+          The question is for context only.{" "}
+          {custom?.length
+            ? "Includes " + custom.length + " of your rules."
+            : ""}
+        </p>
+      </div>
     </div>
   );
 }

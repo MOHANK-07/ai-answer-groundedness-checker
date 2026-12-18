@@ -24,7 +24,9 @@ class State(TypedDict, total=False):
     explanation: str
 
 
-def check(request: Request, judge=offline, *, sleep=time.sleep) -> Report:
+def check(
+    request: Request, judge=offline, *, sleep=time.sleep, max_attempts=3
+) -> Report:
     claims, policy = prepare(request)
 
     def verify(state: State):
@@ -39,10 +41,20 @@ def check(request: Request, judge=offline, *, sleep=time.sleep) -> Report:
             }
         except Retry as err:
             reason, delay = err.reason, err.delay
-        except ValueError:
+        except ValueError as exc:
+            # Only log known validation categories, never provider content.
+            if str(exc) in {
+                "Missing citation",
+                "Unrelated citation",
+                "Conflicting evidence",
+                "Identical evidence",
+                "Unexpected citation",
+                "Missing, reordered or duplicate claims",
+            }:
+                log.warning("validation=%s", str(exc))
             reason, delay = "inconsistent evidence", 0
         log.warning("attempt=%d status=%s", attempt, reason)
-        if attempt >= 3 or judge is offline:
+        if attempt >= max_attempts or judge is offline:
             raise CheckError(f"Cannot verify claims ({reason}). No score issued.")
         sleep(max(2 ** (attempt - 1), delay))
         return {"attempt": attempt}

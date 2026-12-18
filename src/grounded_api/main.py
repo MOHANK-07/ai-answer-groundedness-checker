@@ -34,7 +34,10 @@ async def evaluation_failed(_, exc):
     if str(exc).startswith("Expected 1"):
         return JSONResponse({"detail": str(exc)}, 422)
     return JSONResponse(
-        {"detail": "The evaluator could not verify this answer. Try again shortly."},
+        {
+            "detail": service.issue(exc)
+            or "Verification stopped. Check the wording and retry with one claim per sentence."
+        },
         502,
     )
 

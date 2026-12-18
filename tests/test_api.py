@@ -99,3 +99,30 @@ def test_invalid_additions(rules):
         ).status_code
         == 422
     )
+
+
+@pytest.mark.parametrize(
+    "cause", ["timeout", "rate limit", "network failure", "inconsistent evidence"]
+)
+def test_manual_fallback_is_distinct_from_live_test(monkeypatch, cause):
+    attempts = []
+
+    def rejected(*args):
+        from grounded.provider import Retry
+
+        attempts.append(1)
+        if cause == "inconsistent evidence":
+            raise ValueError("Unrelated citation")
+        raise Retry(cause)
+
+    monkeypatch.setattr(service, "mode", lambda: "live")
+    monkeypatch.setattr(service.OpenRouter, "configured", lambda **kwargs: rejected)
+    data = {"question": "When?", "answer": "Refunds take 7 business days."}
+    result = client.post("/api/evaluate", json=data).json()
+    assert len(attempts) == 1
+    assert result["mode"] == "offline" and result["notice"]
+    assert result["groundedness_percent"] == 100
+    assert client.post("/api/test-cases/supported/run").status_code == 502
+    assert len(attempts) == 2
+    local = client.post("/api/evaluate", json={**data, "local": True}).json()
+    assert local["mode"] == "offline" and "notice" not in local and len(attempts) == 2

@@ -16,7 +16,11 @@ import { ErrorMessage } from "./Results";
 import "@fontsource-variable/inter/index.css";
 import { Policy, readRules } from "./Policy";
 import { Architecture } from "./Architecture";
+import "@fontsource/anton/latin-400.css";
+import "@fontsource/ibm-plex-mono/latin-500.css";
+import { Cabinet } from "./Cabinet";
 import "./style.css";
+import "./arcade.css";
 
 const tabs = [
   {
@@ -54,7 +58,7 @@ function current() {
 function App() {
   const [custom, change] = useState(readRules);
   const [tab, open] = useState(current);
-  const [dark, toggle] = useState(() => localStorage.theme === "dark");
+  const [dark, toggle] = useState(() => localStorage.arcadeTheme !== "light");
   const [data, load] = useState<{
     mode: string;
     rules: string[];
@@ -64,7 +68,7 @@ function App() {
   const [error, fail] = useState("");
   useEffect(() => {
     document.documentElement.classList.toggle("dark", dark);
-    localStorage.theme = dark ? "dark" : "light";
+    localStorage.arcadeTheme = dark ? "dark" : "light";
   }, [dark]);
   useEffect(() => {
     const route = () => {
@@ -87,7 +91,7 @@ function App() {
         <div className="wrap bar">
           <a className="brand" href="#evaluator">
             <img width="36" height="36" src="/mark.svg" alt="" />
-            GroundCheck
+            Ground Check
           </a>
           <nav>
             {tabs.map((t) => (
@@ -121,20 +125,24 @@ function App() {
         </div>
       </header>
       <main className="wrap">
-        <div className="intro">
-          <div>
-            <h1>{tab.title}</h1>
-            <p>{tab.sub}</p>
+        {tab === tabs[0] ? (
+          <Cabinet />
+        ) : (
+          <div className="intro">
+            <div>
+              <h1>{tab.title}</h1>
+              <p>{tab.sub}</p>
+            </div>
+            {tab !== tabs[2] && (
+              <a href="#policy" className="policyLink">
+                <BookOpen size={17} />
+                Lamp returns policy{" "}
+                {custom.length > 0 && tab !== tabs[1] && " + " + custom.length}
+                <ArrowUpRight size={15} />
+              </a>
+            )}
           </div>
-          {tab !== tabs[2] && (
-            <a href="#policy" className="policyLink">
-              <BookOpen size={17} />
-              Lamp returns policy{" "}
-              {custom.length > 0 && tab === tabs[0] && " + " + custom.length}
-              <ArrowUpRight size={15} />
-            </a>
-          )}
-        </div>
+        )}
         {error ? (
           <>
             <ErrorMessage text={error} />

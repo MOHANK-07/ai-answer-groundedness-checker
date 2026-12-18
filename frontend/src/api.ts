@@ -7,6 +7,7 @@ export type Report = {
   claims: { claim: string; verdict: Verdict; evidence: string | null }[];
   missing_facts: string[];
   mode: string;
+  notice?: string;
 };
 export type Example = {
   name: string;
@@ -26,11 +27,16 @@ export async function api<T>(path: string, body?: unknown): Promise<T> {
         ? {}
         : {
             method: "POST",
+            signal: AbortSignal.timeout(26000),
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(body),
           },
     );
-  } catch {
+  } catch (e) {
+    if (e instanceof DOMException && e.name === "TimeoutError")
+      throw new Error(
+        "This request took too long. Try the instant local check or retry later.",
+      );
     throw new Error(
       "Cannot reach GroundCheck. Check the server and try again.",
     );

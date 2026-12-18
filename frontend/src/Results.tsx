@@ -1,3 +1,4 @@
+import { useState, useEffect } from "react";
 import {
   CheckCircle2,
   ChevronDown,
@@ -16,9 +17,15 @@ const labels = {
 } as const;
 
 export function Pending() {
+  const [seconds, setSeconds] = useState(0);
+  useEffect(() => {
+    const id = setInterval(() => setSeconds((s) => s + 1), 1000);
+    return () => clearInterval(id);
+  }, []);
   return (
     <span className="inline-flex items-center gap-2">
-      <LoaderCircle size={18} className="animate-spin" /> Evaluating…
+      <LoaderCircle size={18} className="animate-spin" /> Evaluating…{" "}
+      {seconds > 0 && seconds + "s"}
     </span>
   );
 }
@@ -33,6 +40,12 @@ export function Results({ result: r }: { result: Report }) {
           : "amber";
   return (
     <div className="results">
+      {r.notice && (
+        <div className="fallback" role="status">
+          <strong>Local result</strong> · {r.notice} Local rules can miss
+          paraphrases. Try Evaluate again for a live check.
+        </div>
+      )}
       <div className="flex items-center gap-5">
         <div className={"gauge " + tone}>
           <svg viewBox="0 0 100 100" aria-hidden>

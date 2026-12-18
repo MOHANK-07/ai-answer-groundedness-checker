@@ -58,7 +58,7 @@ export function Architecture({ live }: { live: boolean }) {
       icon: ShieldCheck,
       title: "Verify evidence",
       tool: "LangGraph · Pydantic",
-      text: "The checker validates each decision, looks up original policy quotes and checks numbers and negation. Invalid live results can be retried twice. If verification fails, no score is shown.",
+      text: "The checker validates each decision, looks up original policy quotes and checks numbers and negation. A failed live check triggers a separate, labeled local evaluation. Built-in tests report live errors directly.",
     },
     {
       icon: ChartPie,

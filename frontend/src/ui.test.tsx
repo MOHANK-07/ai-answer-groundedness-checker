@@ -76,3 +76,28 @@ it("distinguishes missing evidence from missing facts", () => {
   expect(screen.getByText("A required fact.")).toBeTruthy();
   expect(screen.getByText(/No supporting evidence/)).toBeTruthy();
 });
+
+it("identifies the fallback and keeps the submitted text", async () => {
+  const fetch = vi
+    .fn()
+    .mockResolvedValueOnce(
+      Response.json({
+        ...report,
+        notice: "The model’s citations did not pass verification.",
+      }),
+    )
+    .mockResolvedValueOnce(Response.json(report));
+  vi.stubGlobal("fetch", fetch);
+  render(<Evaluator cases={[item]} live />);
+  fireEvent.change(screen.getByLabelText("Load example"), {
+    target: { value: item.name },
+  });
+  fireEvent.click(screen.getByText("Evaluate"));
+  await screen.findByText("Local result");
+  expect(screen.getByDisplayValue(item.answer)).toBeTruthy();
+  fireEvent.click(screen.getByLabelText("Instant local check"));
+  fireEvent.click(screen.getByText("Evaluate"));
+  expect(JSON.parse(fetch.mock.calls[1][1].body).local).toBe(true);
+  await screen.findByText(report.score_explanation);
+  expect(screen.queryByText("Local result")).toBeNull();
+});

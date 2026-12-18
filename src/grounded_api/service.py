@@ -59,17 +59,47 @@ def cases():
     ]
 
 
-def evaluate(submission: Submission, required=None):
+def issue(error):
+    message = str(error).lower()
+    for token, detail in [
+        ("inconsistent evidence", "The model’s citations did not pass verification."),
+        ("rate limit", "The live model is busy. Wait a minute before retrying."),
+        ("timeout", "The live model took too long to respond."),
+        ("network failure", "The server could not connect to OpenRouter."),
+        ("invalid model output", "The model returned an incomplete or invalid report."),
+        ("http 401", "OpenRouter rejected the configured API key."),
+        ("http 402", "OpenRouter reported insufficient credits."),
+        ("http 404", "No compatible model route is available."),
+        ("provider unavailable", "OpenRouter is temporarily unavailable."),
+        ("openrouter rejected", "OpenRouter declined this request."),
+    ]:
+        if token in message:
+            return detail
+    return None
+
+
+def evaluate(submission: Submission, required=None, *, allow_fallback=True):
     request = Request(
         reference="\n".join([policy().rstrip(), *submission.additions]),
         answer=submission.answer,
         required=required or [],
     )
-    engine = mode()
-    report = (
-        check(request, OpenRouter.configured()) if engine == "live" else check(request)
-    )
+    engine = "offline" if submission.local else mode()
+    notice = None
+    if engine == "live":
+        try:
+            report = check(request, OpenRouter.configured(timeout=15), max_attempts=1)
+        except CheckError as exc:
+            notice = issue(exc)
+            if not notice or not allow_fallback:
+                raise
+            # Discard the entire unverified batch. Never mix the two judges.
+            engine = "offline"
+            report = check(request)
+    else:
+        report = check(request)
     return {
+        **({"notice": notice} if notice else {}),
         **report.model_dump(),
         "overall": label([f.verdict for f in report.claims]),
         "mode": engine,
@@ -80,6 +110,7 @@ def run_case(case):
     result = evaluate(
         Submission(question=case["question"], answer=case["answer"]),
         case.get("required"),
+        allow_fallback=False,
     )
     passed = [item["verdict"] for item in result["claims"]] == case[
         "expected"
