@@ -67,7 +67,24 @@ def issue(error):
         ("rate limit", "The live model is busy. Wait a minute before retrying."),
         ("timeout", "The live model took too long to respond."),
         ("network failure", "The server could not connect to OpenRouter."),
-        ("invalid model output", "The model returned an incomplete or invalid report."),
+        (
+            "invalid explanation",
+            "The AI explanation could not be verified. Try shorter, separate claims.",
+        ),
+        ("empty report", "The AI returned no report. Please retry."),
+        (
+            "malformed report",
+            "The AI report did not match the required format. Please retry.",
+        ),
+        ("truncated report", "The AI response was cut off. Try a shorter answer."),
+        (
+            "interrupted response",
+            "The AI stopped before finishing the evaluation. Please retry.",
+        ),
+        (
+            "invalid provider response",
+            "OpenRouter did not return a readable response. Please retry.",
+        ),
         ("http 401", "OpenRouter rejected the configured API key."),
         ("http 402", "OpenRouter reported insufficient credits."),
         ("http 404", "No compatible model route is available."),
@@ -86,7 +103,9 @@ def evaluate(submission: Submission, required=None):
         required=required or [],
     )
     judge = OpenRouter.configured(timeout=20)
-    report = check(request, judge, max_attempts=1, require_explanation=True)
+    report = check(
+        request, judge, max_attempts=2, require_explanation=True, repair_report=True
+    )
     return {
         **report.model_dump(),
         "overall": label([f.verdict for f in report.claims]),

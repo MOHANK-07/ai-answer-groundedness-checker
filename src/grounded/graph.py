@@ -9,7 +9,7 @@ from langsmith import tracing_context
 
 from .checker import checked_explanation, offline, prepare, summarize, validate
 from .models import CheckError, Finding, Report, Request
-from .provider import Retry
+from .provider import OpenRouter, Retry
 
 log = logging.getLogger("grounded")
 
@@ -31,17 +31,25 @@ def check(
     sleep=time.sleep,
     max_attempts=3,
     require_explanation=False,
+    repair_report=False,
 ) -> Report:
     claims, policy = prepare(request)
+
+    started = time.monotonic()
 
     def verify(state: State):
         attempt = state["attempt"] + 1
         try:
-            batch = judge(state["claims"], state["policy"])
+            if repair_report and attempt > 1 and isinstance(judge, OpenRouter):
+                batch = judge(
+                    state["claims"], state["policy"], correction=True, timeout=10
+                )
+            else:
+                batch = judge(state["claims"], state["policy"])
             findings = validate(batch, state["claims"], state["policy"])
             explanation = checked_explanation(batch, claims, policy)
             if require_explanation and not explanation:
-                raise Retry("invalid model output")
+                raise Retry("invalid explanation")
             return {
                 "attempt": attempt,
                 "findings": findings,
@@ -62,6 +70,22 @@ def check(
                 log.warning("validation=%s", str(exc))
             reason, delay = "inconsistent evidence", 0
         log.warning("attempt=%d status=%s", attempt, reason)
+        if repair_report:
+            # Only a fast report-format failure merits a second web request.
+            # Do not multiply slow calls, rate limits or failed evidence checks.
+            can_repair = (
+                reason
+                in {
+                    "empty report",
+                    "malformed report",
+                    "truncated report",
+                    "invalid explanation",
+                }
+                and time.monotonic() - started < 12
+            )
+            if attempt >= max_attempts or not can_repair:
+                raise CheckError(f"Cannot verify claims ({reason}). No score issued.")
+            return {"attempt": attempt}
         if attempt >= max_attempts or judge is offline:
             raise CheckError(f"Cannot verify claims ({reason}). No score issued.")
         sleep(max(2 ** (attempt - 1), delay))

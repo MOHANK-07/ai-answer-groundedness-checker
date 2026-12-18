@@ -136,3 +136,63 @@ def test_unsafe_explanation_falls_back_without_changing_score(reason):
     result = check(REQ, client(lambda _: response(GOOD, explanation=reason)))
     assert result.groundedness_percent == 100
     assert result.score_explanation.endswith("Claim 1 matches the policy.")
+
+
+def web_call(handler):
+    return check(
+        REQ,
+        client(handler),
+        max_attempts=2,
+        require_explanation=True,
+        repair_report=True,
+    )
+
+
+@pytest.mark.parametrize("problem", ["empty", "length", "invalid", "explanation"])
+def test_web_corrects_once(problem):
+    calls = []
+
+    def handler(request):
+        calls.append(json.loads(request.content))
+        if len(calls) == 2:
+            assert "previous report" in calls[1]["messages"][0]["content"]
+            assert calls[1]["messages"][1] == calls[0]["messages"][1]
+            return response(GOOD)
+        if problem == "explanation":
+            return response(GOOD, explanation="The score is 92%.")
+        return httpx.Response(
+            200,
+            json={
+                "choices": [
+                    {
+                        "finish_reason": "length" if problem == "length" else "stop",
+                        "message": {"content": "{" if problem == "invalid" else ""},
+                    }
+                ]
+            },
+        )
+
+    assert web_call(handler).groundedness == 1
+    assert len(calls) == 2
+
+
+def test_web_repeated_failure_never_scores():
+    calls = []
+
+    def handler(_):
+        calls.append(1)
+        return response(GOOD, explanation="It takes 999 days.")
+
+    with pytest.raises(CheckError, match="invalid explanation"):
+        web_call(handler)
+    assert len(calls) == 2
+
+
+def test_fenced_json_is_validated():
+    def handler(_):
+        payload = response(GOOD).json()
+        message = payload["choices"][0]["message"]
+        message["content"] = "```json\n" + message["content"] + "\n```"
+        return httpx.Response(200, json=payload)
+
+    assert web_call(handler).groundedness == 1

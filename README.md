@@ -76,7 +76,8 @@ flowchart TD
     end
 
     Verify -->|Provider failure| Error
-    Checks -->|No| Error
+    Checks -->|Invalid evidence or no retry left| Error
+    Checks -->|Eligible format or explanation failure, once| Verify
     Report --> Label["FastAPI derives the overall verdict"]
     Label -->|Manual| Show["Display score, explanation and expandable evidence"]
     Label -->|Test| Compare["Compare ordered verdicts and percentage with fixture"]
@@ -88,7 +89,7 @@ flowchart TD
 3. **Check the response.** Python checks the schema, claim order, citation bounds, word overlap, quantities and negation. It retrieves each quotation directly from the indexed policy. It also checks the explanation for unexpected numbers and attempts to supply a score.
 4. **Calculate and display.** Python calculates the fraction and adds the count to the explanation. FastAPI adds the overall verdict. Editing the inputs or changing rules leaves the previous report visible under **Previous evaluation** until the next valid submission.
 
-**Failure behavior.** The web app uses live AI only. It makes one attempt with a 4-second connection timeout and a 20-second read timeout per operation. A provider error, rejected evidence or invalid explanation produces an error without a score. The CLI has a separate offline mode and can retry eligible live failures twice.
+**Failure behavior.** The web app uses live AI only. The first attempt uses a 4-second connection timeout and a 20-second read timeout per operation. If an empty, truncated or malformed report or a rejected explanation arrives within 12 seconds, the server requests one corrected AI report with a 10-second read timeout. Rate limits, timeouts and invalid citations do not trigger that retry. A provider error, rejected evidence or invalid explanation produces an error without a score. The CLI has a separate offline mode and can retry eligible live failures twice.
 
 ## How scoring works
 

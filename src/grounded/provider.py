@@ -2,10 +2,11 @@
 
 import json
 import os
+import re
 
 import httpx
 from dotenv import dotenv_values
-from pydantic import SecretStr
+from pydantic import SecretStr, ValidationError
 
 from .models import CheckError, ModelBatch
 
@@ -74,7 +75,15 @@ class OpenRouter:
             env.get("OPENROUTER_MODEL"), env.get("OPENROUTER_API_KEY"), timeout=timeout
         )
 
-    def __call__(self, claims, policy):
+    def __call__(self, claims, policy, *, correction=False, timeout=None):
+        system = SYSTEM
+        if correction:
+            system += (
+                "\nThe previous report failed validation. Start again. Return just the "
+                "required JSON, one decision per claim in order. In the explanation "
+                "use one short sentence without digits, percentages or score language. "
+                "Do not mention claim indices or quote unrelated policy terms."
+            )
         payload = {
             "model": self.model,
             "temperature": 0,
@@ -85,7 +94,7 @@ class OpenRouter:
                 "zdr": True,
             },
             "messages": [
-                {"role": "system", "content": SYSTEM},
+                {"role": "system", "content": system},
                 {
                     "role": "user",
                     "content": json.dumps({"policy": policy, "claims": claims}),
@@ -106,7 +115,7 @@ class OpenRouter:
         try:
             with httpx.Client(
                 transport=self.transport,
-                timeout=httpx.Timeout(self.timeout, connect=4),
+                timeout=httpx.Timeout(timeout or self.timeout, connect=4),
                 trust_env=False,
                 follow_redirects=False,
             ) as client:
@@ -133,8 +142,19 @@ class OpenRouter:
             )
         try:
             choice = response.json()["choices"][0]
+            if choice["finish_reason"] == "length":
+                raise Retry("truncated report")
             if choice["finish_reason"] != "stop":
-                raise ValueError
-            return ModelBatch.model_validate_json(choice["message"]["content"])
+                raise Retry("interrupted response")
+            content = choice["message"]["content"]
+            if not isinstance(content, str) or not content.strip():
+                raise Retry("empty report")
+            # Accept a single fully fenced JSON object. Never extract partial JSON.
+            fenced = re.fullmatch(
+                r"```(?:json)?\s*(.*?)\s*```", content.strip(), re.S | re.I
+            )
+            return ModelBatch.model_validate_json(fenced[1] if fenced else content)
+        except ValidationError:
+            raise Retry("malformed report") from None
         except (ValueError, TypeError, KeyError, IndexError):
-            raise Retry("invalid model output") from None
+            raise Retry("invalid provider response") from None
