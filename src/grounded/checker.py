@@ -7,10 +7,28 @@ from .models import Batch, CheckError, Decision, Finding, Report, Request
 
 def split(text: str, *, policy=False) -> list[str]:
     boundary = r"[;\n]+|(?<=[.!?])\s+"
+    parts = re.split(boundary, text)
     if not policy:
-        boundary += r"|,\s+(?:and|but)\s+"
-    parts = re.split(boundary, text, flags=re.IGNORECASE)
+        parts = [piece for part in parts for piece in split_clauses(part)]
     return [p.strip() for p in parts if any(c.isalnum() for c in p)]
+
+
+def split_clauses(sentence):
+    """Keep conditional introductions attached and split independent refund claims."""
+    sentence = sentence.strip()
+    if re.match(
+        r"^(?:if|unless|when|provided|after|before|for|within)\b", sentence, re.I
+    ):
+        return [sentence]
+    subject = (
+        r"(?:we|you|u|they|the customer|customers?|refunds?|returns?|the shop|lamps?)"
+    )
+    verb = r"(?:give|offer|pay|take|receive|get|can|cannot|may|will|must|is|are|do|have|send|provide)s?"
+    boundary = rf",\s+(?:and|but)\s+|(?:,\s*|\s+(?:and|but)\s+)(?={subject}\s+{verb}\b)"
+    pieces = re.split(boundary, sentence, flags=re.I)
+    if len(pieces) > 1 and not re.search(rf"\b{verb}\b", pieces[0], re.I):
+        pieces[:2] = [", ".join(pieces[:2])]
+    return pieces
 
 
 def normalize(text):
@@ -42,7 +60,6 @@ def offline(claims, policy):
         for j, line in enumerate(policy):
             if a == normalize(line):
                 return Decision(claim_id=i, verdict="SUPPORTED", evidence_id=j)
-        for j, line in enumerate(policy):
             if conflict(a, normalize(line)):
                 return Decision(claim_id=i, verdict="CONTRADICTED", evidence_id=j)
         related = any(terms(claim) & terms(line) for line in policy)
@@ -82,6 +99,7 @@ def validate(batch, claims, policy):
                 raise ValueError("Unrelated citation")
             if d.verdict == "SUPPORTED" and (
                 conflict(a, b)
+                or any(conflict(a, normalize(line)) for line in policy[:j])
                 or polarity(a) != polarity(b)
                 or not set(quantities(a)) <= set(quantities(b))
             ):
@@ -111,8 +129,11 @@ def checked_explanation(batch, claims, policy):
     ):
         return ""
     numbers = r"\d+(?:[.,]\d+)*"
+    cited = [
+        policy[d.evidence_id] for d in batch.decisions if d.evidence_id is not None
+    ]
     if not set(re.findall(numbers, text)) <= set(
-        re.findall(numbers, " ".join(claims + policy))
+        re.findall(numbers, " ".join(claims + cited))
     ):
         return ""
     return " ".join(text.split())

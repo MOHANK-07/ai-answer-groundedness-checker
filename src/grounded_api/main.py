@@ -53,7 +53,15 @@ def health():
 
 @app.get("/api/policy")
 def policy():
-    return {"rules": [s for s in service.policy().splitlines() if s.strip()]}
+    rules = [s for s in service.policy().splitlines() if s.strip()]
+    # Key copy by source text so a changed policy never gets a stale paraphrase.
+    plain = {
+        "Unused lamps may be returned within 30 days of delivery.": "You can return unused lamps within 30 days of delivery.",
+        "The customer pays return postage.": "You pay the return postage.",
+        "Refunds take 7 business days.": "Allow 7 business days for your refund.",
+        "Engraved lamps cannot be returned.": "We do not accept returns of engraved lamps.",
+    }
+    return {"rules": rules, "plain": [plain.get(r, r) for r in rules]}
 
 
 @app.get("/api/test-cases")

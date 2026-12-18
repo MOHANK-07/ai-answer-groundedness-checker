@@ -61,7 +61,9 @@ def cases():
 
 def evaluate(submission: Submission, required=None):
     request = Request(
-        reference=policy(), answer=submission.answer, required=required or []
+        reference="\n".join([policy().rstrip(), *submission.additions]),
+        answer=submission.answer,
+        required=required or [],
     )
     engine = mode()
     report = (

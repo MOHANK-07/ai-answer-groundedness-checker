@@ -1,3 +1,4 @@
+import { Formula } from "./Architecture";
 import { useState } from "react";
 import { Play } from "lucide-react";
 import { api, type Example, type Run } from "./api";
@@ -88,6 +89,8 @@ function Case({ item: c, index }: { item: Example; index: number }) {
 export function TestCases({ cases }: { cases: Example[] }) {
   return (
     <div className="grid gap-5">
+      <Formula />
+      <p>These tests use the built-in policy only.</p>
       {cases.map((c, i) => (
         <Case key={c.name} item={c} index={i} />
       ))}

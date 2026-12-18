@@ -111,3 +111,33 @@ def test_question_report(answer, monkeypatch, capsys):
     assert report["groundedness_percent"] == round(report["groundedness"] * 100, 2)
     if answer.stem == "12_combined":
         assert report["groundedness_percent"] == 25
+
+
+def test_informal_refund_answer():
+    r = check(
+        Request(
+            reference=POLICY,
+            answer="yes u can get refund in 3 days, we give 10 days refund",
+        )
+    )
+    assert [c.claim for c in r.claims] == [
+        "yes u can get refund in 3 days",
+        "we give 10 days refund",
+    ]
+    assert r.groundedness_percent == 0
+    assert "0 of 2 claims" in r.score_explanation
+
+
+def test_keep_condition():
+    s = "If the product is unused, you can return it."
+    assert check(Request(reference=s, answer=s)).groundedness_percent == 100
+
+
+def test_score_counts_claims_instead_of_rules():
+    answer = "The customer pays return postage. Refunds take 2 business days. Lamp returns earn store credit. Saturn has rings."
+    assert (
+        check(
+            Request(reference=POLICY + "Another rule.", answer=answer)
+        ).groundedness_percent
+        == 25
+    )

@@ -1,6 +1,6 @@
 from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, StringConstraints
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
 
 class Submission(BaseModel):
@@ -9,3 +9,18 @@ class Submission(BaseModel):
         str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)
     ]
     answer: Annotated[str, StringConstraints(min_length=1, max_length=4000)]
+
+    additions: list[
+        Annotated[
+            str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)
+        ]
+    ] = Field(default_factory=list, max_length=20)
+
+    @field_validator("additions")
+    @classmethod
+    def valid_rules(cls, rules):
+        if len({r.casefold() for r in rules}) != len(rules):
+            raise ValueError("Duplicate rules")
+        if any(not any(c.isalnum() for c in r) or not r.isprintable() for r in rules):
+            raise ValueError("Enter one readable rule per line")
+        return rules

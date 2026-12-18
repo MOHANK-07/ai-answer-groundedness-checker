@@ -14,13 +14,16 @@ import { ErrorMessage, Pending, Results } from "./Results";
 export function Evaluator({
   cases,
   live,
+  custom,
 }: {
   cases: Example[];
   live: boolean;
+  custom?: string[];
 }) {
   const [question, ask] = useState("");
   const [answer, write] = useState("");
-  const [result, set] = useState<Report>();
+  const [record, set] = useState<{ report: Report; rules?: string[] }>();
+  const result = record?.rules === custom ? record?.report : undefined;
   const [error, fail] = useState("");
   const [busy, wait] = useState(false);
   function update(q: string, a: string) {
@@ -44,7 +47,14 @@ export function Evaluator({
     set(undefined);
     fail("");
     try {
-      set(await api<Report>("evaluate", { question, answer }));
+      set({
+        report: await api<Report>("evaluate", {
+          question,
+          answer,
+          additions: custom?.length ? custom : undefined,
+        }),
+        rules: custom,
+      });
     } catch (e) {
       fail((e as Error).message);
     } finally {
@@ -162,7 +172,8 @@ export function Evaluator({
         {live
           ? "Live mode sends the answer and policy to OpenRouter."
           : "Offline mode uses local rules."}{" "}
-        The question is for context only.
+        The question is for context only.{" "}
+        {custom?.length ? "Includes " + custom.length + " of your rules." : ""}
       </p>
     </div>
   );

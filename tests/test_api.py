@@ -66,3 +66,36 @@ def test_errors(monkeypatch, error, status):
     monkeypatch.setattr(service, "check", fail)
     r = client.post("/api/test-cases/mixed/run")
     assert r.status_code == status and "private" not in r.text
+
+
+def test_custom_rule_is_request_local():
+    rule = "A receipt is required for a lamp return."
+    data = {"question": "Do I need a receipt?", "answer": rule}
+    actual = client.post("/api/evaluate", json={**data, "additions": [rule]}).json()
+    assert actual["groundedness_percent"] == 100
+    assert actual["claims"][0]["evidence"] == rule
+    assert client.post("/api/evaluate", json=data).json()["groundedness_percent"] == 0
+    assert rule not in client.get("/api/policy").json()["rules"]
+    assert client.delete("/api/policy").status_code == 405
+
+
+def test_custom_cannot_replace_refund_period():
+    claim = "Refunds take 2 business days."
+    result = client.post(
+        "/api/evaluate",
+        json={"question": "When?", "answer": claim, "additions": [claim]},
+    )
+    assert result.json()["claims"][0]["verdict"] == "CONTRADICTED"
+
+
+@pytest.mark.parametrize(
+    "rules", [[""], ["a\nb"], ["a", "A"], ["x" * 501], [str(i) for i in range(21)]]
+)
+def test_invalid_additions(rules):
+    assert (
+        client.post(
+            "/api/evaluate",
+            json={"question": "When?", "answer": "Today.", "additions": rules},
+        ).status_code
+        == 422
+    )

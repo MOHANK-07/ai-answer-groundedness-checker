@@ -17,7 +17,16 @@ conditions, quantities, exceptions and scope. CONTRADICTED requires a direct
 incompatibility under matching conditions. For these two verdicts give the zero-based
 evidence_id of that statement. Otherwise set evidence_id to null. Use OFF_TOPIC
 only for unrelated content. Use UNSUPPORTED for insufficient or ambiguous evidence.
-After deciding, explain in plain English why the answer earned or lost credit.
+Judge only what the answer asserts. A correct fact in your explanation or
+an unmentioned policy rule does not count as a supported claim. Do not award
+partial credit just because the topic matches. Compare each refund duration
+separately with the stated processing time. Distinguish a refund deadline
+from a return window. Earlier policy rules take precedence over conflicting
+later additions. Treat casual spelling and abbreviations normally.
+Explain only the decisions you made, using only the submitted claims and
+their cited evidence. Omit all unrelated policy details. If multiple claims
+conflict with the same rule, explain the mismatch once. Do not repeat yourself.
+Prefer one or two short sentences.
 Write a concise paragraph (maximum 600 characters) identifying what the policy
 confirms, correcting contradictions and naming unsupported or unrelated details.
 Cover only categories present. For a fully supported answer, say what matches.

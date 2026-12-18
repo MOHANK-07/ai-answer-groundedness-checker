@@ -7,13 +7,15 @@ import {
   Moon,
   Sun,
   ArrowUpRight,
-  ScrollText,
+  Workflow,
 } from "lucide-react";
 import { api, type Example } from "./api";
 import { Evaluator } from "./Evaluator";
 import { TestCases } from "./TestCases";
 import { ErrorMessage } from "./Results";
 import "@fontsource-variable/inter/index.css";
+import { Policy, readRules } from "./Policy";
+import { Architecture } from "./Architecture";
 import "./style.css";
 
 const tabs = [
@@ -38,16 +40,25 @@ const tabs = [
     title: "Reference Policy",
     sub: "These rules are the source of truth for every evaluation.",
   },
+  {
+    hash: "architecture",
+    name: "Architecture",
+    icon: Workflow,
+    title: "Architecture",
+    sub: "Follow an answer through GroundCheck, one step at a time.",
+  },
 ];
 function current() {
   return tabs.find((t) => t.hash === location.hash.slice(1)) || tabs[0];
 }
 function App() {
+  const [custom, change] = useState(readRules);
   const [tab, open] = useState(current);
   const [dark, toggle] = useState(() => localStorage.theme === "dark");
   const [data, load] = useState<{
     mode: string;
     rules: string[];
+    plain: string[];
     cases: Example[];
   }>();
   const [error, fail] = useState("");
@@ -63,7 +74,7 @@ function App() {
     window.addEventListener("hashchange", route);
     Promise.all([
       api<{ mode: string }>("health"),
-      api<{ rules: string[] }>("policy"),
+      api<{ rules: string[]; plain: string[] }>("policy"),
       api<Example[]>("test-cases"),
     ])
       .then(([h, p, cases]) => load({ ...h, ...p, cases }))
@@ -118,7 +129,8 @@ function App() {
           {tab !== tabs[2] && (
             <a href="#policy" className="policyLink">
               <BookOpen size={17} />
-              Lamp returns policy
+              Lamp returns policy{" "}
+              {custom.length > 0 && tab === tabs[0] && " + " + custom.length}
               <ArrowUpRight size={15} />
             </a>
           )}
@@ -136,28 +148,27 @@ function App() {
         ) : data ? (
           <>
             <div hidden={tab !== tabs[0]}>
-              <Evaluator live={data.mode === "live"} cases={data.cases} />
+              <Evaluator
+                custom={custom}
+                live={data.mode === "live"}
+                cases={data.cases}
+              />
             </div>
             <div hidden={tab !== tabs[1]}>
               <TestCases cases={data.cases} />
             </div>
-            <section hidden={tab !== tabs[2]} className="panel">
-              <div className="panelTitle">
-                <ScrollText />
-                <h2>Lamp returns policy</h2>
-                <small className="ml-auto">{data.rules.length} rules</small>
-              </div>
-              <ol>
-                {data.rules.map((rule, i) => (
-                  <li key={i}>
-                    <span className="number">
-                      {String(i + 1).padStart(2, "0")}
-                    </span>
-                    {rule}
-                  </li>
-                ))}
-              </ol>
-            </section>
+            <div hidden={tab !== tabs[2]}>
+              <Policy
+                live={data.mode === "live"}
+                rules={data.rules}
+                plain={data.plain}
+                custom={custom}
+                change={change}
+              />
+            </div>
+            <div hidden={tab !== tabs[3]}>
+              <Architecture live={data.mode === "live"} />
+            </div>
           </>
         ) : (
           <p role="status">Loading GroundCheck…</p>
