@@ -141,3 +141,19 @@ def test_score_counts_claims_instead_of_rules():
         ).groundedness_percent
         == 25
     )
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "return on day 31",
+        "return within 29 days",
+        "return window is 29 days",
+        "refund in 29 days",
+        "return in 29 business days",
+    ],
+)
+def test_wrong_time_is_not_a_day_in_the_window(text):
+    from grounded.checker import timing_matches
+
+    assert not timing_matches(text, POLICY.splitlines()[0].lower())

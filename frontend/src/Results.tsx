@@ -1,7 +1,6 @@
 import { useState, useEffect } from "react";
 import {
   CheckCircle2,
-  ChevronDown,
   CircleHelp,
   CircleX,
   Ban,
@@ -40,12 +39,6 @@ export function Results({ result: r }: { result: Report }) {
           : "amber";
   return (
     <div className="results">
-      {r.notice && (
-        <div className="fallback" role="status">
-          <strong>Local result</strong> · {r.notice} Local rules can miss
-          paraphrases. Try Evaluate again for a live check.
-        </div>
-      )}
       <div className="flex items-center gap-5">
         <div className={"gauge " + tone}>
           <svg viewBox="0 0 100 100" aria-hidden>
@@ -77,7 +70,7 @@ export function Results({ result: r }: { result: Report }) {
               <Icon size={18} className={color} />
               <span>{c.claim}</span>
               <span className={"badge " + color}>{name}</span>
-              <ChevronDown size={16} />
+              <span className="expand" aria-hidden />
             </summary>
             <p>
               {c.evidence ? (

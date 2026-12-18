@@ -6,8 +6,6 @@ import {
   BrainCircuit,
   ShieldCheck,
   ChartPie,
-  ArrowRight,
-  ArrowDown,
 } from "lucide-react";
 export function Formula() {
   return (
@@ -25,7 +23,7 @@ export function Formula() {
     </div>
   );
 }
-export function Architecture({ live }: { live: boolean }) {
+export function Architecture() {
   const [active, choose] = useState(0);
   const steps = [
     {
@@ -49,16 +47,14 @@ export function Architecture({ live }: { live: boolean }) {
     {
       icon: BrainCircuit,
       title: "Check each claim",
-      tool: live ? "OpenRouter · Live" : "Python · Offline",
-      text: live
-        ? "LangGraph sends the claims and policy to the configured model. It returns a verdict for each claim, evidence IDs and a short explanation."
-        : "Local rules compare wording, refund durations and negation. They can miss paraphrases. No model request is sent.",
+      tool: "OpenRouter · AI",
+      text: "The model checks the claims against the policy and returns verdicts, evidence IDs and an explanation.",
     },
     {
       icon: ShieldCheck,
       title: "Verify evidence",
       tool: "LangGraph · Pydantic",
-      text: "The checker validates each decision, looks up original policy quotes and checks numbers and negation. A failed live check triggers a separate, labeled local evaluation. Built-in tests report live errors directly.",
+      text: "The checker validates each decision, looks up original policy quotes and checks numbers and negation. If verification fails, the app shows an error and withholds the score.",
     },
     {
       icon: ChartPie,
@@ -81,12 +77,6 @@ export function Architecture({ live }: { live: boolean }) {
                 <small>STEP {i + 1}</small>
                 {title}
               </button>
-              {i < steps.length - 1 && (
-                <>
-                  <ArrowRight className="across" size={15} />
-                  <ArrowDown className="down" size={15} />
-                </>
-              )}
             </div>
           ))}
         </div>
@@ -100,7 +90,7 @@ export function Architecture({ live }: { live: boolean }) {
             className="mt-4"
             onClick={() => choose((active + 1) % steps.length)}
           >
-            {active === 5 ? "Start over" : "Next step"} <ArrowRight size={16} />
+            {active === 5 ? "Start over" : "Next step"}
           </button>
         </div>
       </section>

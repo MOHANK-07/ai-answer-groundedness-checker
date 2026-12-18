@@ -25,6 +25,9 @@ def split_clauses(sentence):
     )
     verb = r"(?:give|offer|pay|take|receive|get|can|cannot|may|will|must|is|are|do|have|send|provide)s?"
     boundary = rf",\s+(?:and|but)\s+|(?:,\s*|\s+(?:and|but)\s+)(?={subject}\s+{verb}\b)"
+    if re.search(r"\breturns?\b", sentence, re.I):
+        # Keep the qualifier verbatim so the model sees the scope of eligibility.
+        boundary += r"|,\s*(?=(?:even |also )?(?:with|including|for) (?:an? )?(?:used|unused|engraved|opened)\b)"
     pieces = re.split(boundary, sentence, flags=re.I)
     if len(pieces) > 1 and not re.search(rf"\b{verb}\b", pieces[0], re.I):
         pieces[:2] = [", ".join(pieces[:2])]
@@ -79,6 +82,24 @@ def quantities(text):
     )
 
 
+def timing_matches(claim, evidence):
+    values = quantities(claim)
+    if set(values) <= set(quantities(evidence)):
+        return True
+    # An event inside a window is different from a claim about its length.
+    limit = re.search(r"\bwithin (\d{1,5}) days\b", evidence)
+    day = re.search(
+        r"\b(?:on )?day (\d{1,5})\b|\b(?:on|in|after) (\d{1,5}) days?\b", claim
+    )
+    if not limit or not day or len(values) != 1:
+        return False
+    if not all(re.search(r"\breturn(?:ed|s|ing)?\b", s) for s in (claim, evidence)):
+        return False
+    if re.search(r"\b(?:refunds?|deadline|window|only|business|within|limit)\b", claim):
+        return False
+    return int(day[1] or day[2]) <= int(limit[1])
+
+
 def polarity(text):
     return bool(re.search(r"\b(?:no|not|never|cannot|without)\b|n['’]t\b", text))
 
@@ -95,13 +116,15 @@ def validate(batch, claims, policy):
                 raise ValueError("Missing citation")
             evidence = policy[j]
             a, b = normalize(claim), normalize(evidence)
-            if a != b and not terms(a) & terms(b):
+            condition = bool(re.search(r"\bused\b", a) and re.search(r"\bunused\b", b))
+            if a != b and not terms(a) & terms(b) and not condition:
                 raise ValueError("Unrelated citation")
             if d.verdict == "SUPPORTED" and (
                 conflict(a, b)
                 or any(conflict(a, normalize(line)) for line in policy[:j])
                 or polarity(a) != polarity(b)
-                or not set(quantities(a)) <= set(quantities(b))
+                or not timing_matches(a, b)
+                or condition
             ):
                 raise ValueError("Conflicting evidence")
             if d.verdict == "CONTRADICTED" and a == b:

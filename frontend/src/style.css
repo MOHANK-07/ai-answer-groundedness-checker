@@ -1,14 +1,14 @@
 @import "tailwindcss";
 :root {
   font-family: "Inter Variable", sans-serif;
-  --bg: #f6f8fc;
+  --bg: #f4f7f6;
   --card: #fff;
-  --ink: #172238;
-  --muted: #62718a;
-  --line: #dfe5ef;
-  --edge: #cfd7e5;
-  --accent: #5747df;
-  --soft: #efefff;
+  --ink: #172e2b;
+  --muted: #566c68;
+  --line: #dce5e1;
+  --edge: #cbd8d3;
+  --accent: #086957;
+  --soft: #e3f4ec;
   --green: #097854;
   --red: #ba3444;
   --amber: #975508;
@@ -18,14 +18,14 @@
 }
 .dark {
   color-scheme: dark;
-  --bg: #111521;
-  --card: #1b2232;
-  --ink: #eef2ff;
-  --muted: #acb8d0;
-  --line: #313c53;
-  --edge: #455370;
-  --accent: #afa8ff;
-  --soft: #2b2c51;
+  --bg: #0d1917;
+  --card: #142521;
+  --ink: #effbf7;
+  --muted: #b0c5bf;
+  --line: #2d433e;
+  --edge: #425f57;
+  --accent: #98e3c4;
+  --soft: #213c33;
   --green: #6de0b5;
   --red: #ff9399;
   --amber: #fac372;
@@ -253,7 +253,7 @@ textarea::placeholder {
 textarea:focus {
   border-color: var(--accent);
   outline: none;
-  box-shadow: 0 0 0 3px #6757ea1c;
+  box-shadow: 0 0 0 3px #137e6320;
 }
 textarea + label,
 .actions {
@@ -273,12 +273,12 @@ textarea + label,
   font-size: 14px;
 }
 .primary {
-  background: #5748e8;
+  background: #086653;
   color: white;
-  box-shadow: 0 2px 4px #463ad51c;
+  box-shadow: 0 2px 4px #16503e1c;
 }
 .primary:hover {
-  background: #4939cc;
+  background: #054c3e;
 }
 .output {
   align-self: stretch;
@@ -640,4 +640,32 @@ main {
   .bar {
     gap: 9px;
   }
+}
+
+.documentIcon {
+  width: 78px;
+  height: 78px;
+  border-radius: 22px;
+  background: var(--soft);
+  display: grid;
+  place-items: center;
+  color: var(--accent);
+  border: 1px solid var(--line);
+}
+.expand:after {
+  content: "+";
+  font-size: 18px;
+  color: var(--muted);
+}
+details[open] .expand:after {
+  content: "−";
+}
+.flow > div:last-child {
+  flex: 1;
+}
+.brand {
+  letter-spacing: -0.7px;
+}
+.panelTitle h2 {
+  font-weight: 620;
 }

@@ -21,6 +21,14 @@ conditions, quantities, exceptions and scope. CONTRADICTED requires a direct
 incompatibility under matching conditions. For these two verdicts give the zero-based
 evidence_id of that statement. Otherwise set evidence_id to null. Use OFF_TOPIC
 only for unrelated content. Use UNSUPPORTED for insufficient or ambiguous evidence.
+Interpret informal phrasing in the context of the other claims. Evaluate distinct
+time and eligibility statements separately. A return on a particular day inside a
+policy window satisfies the timing requirement. This does not guarantee eligibility.
+A stated window length must equal the policy's length. Never apply return windows
+to refund processing. A separate item-condition fragment such as "including worn
+items" asserts eligibility for that condition. If the policy requires unused items,
+accepting used items contradicts that requirement. Cite the eligibility rule.
+Explain the timing and the condition separately, without inventing exceptions.
 Judge only what the answer asserts. A correct fact in your explanation or
 an unmentioned policy rule does not count as a supported claim. Do not award
 partial credit just because the topic matches. Compare each refund duration
@@ -92,6 +100,9 @@ class OpenRouter:
                 },
             },
         }
+        # Avoid long reasoning delays on GLM for the short classification task.
+        if self.model.startswith("z-ai/glm-5.3"):
+            payload["reasoning"] = {"effort": "low"}
         try:
             with httpx.Client(
                 transport=self.transport,

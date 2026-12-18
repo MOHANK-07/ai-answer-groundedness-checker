@@ -1,11 +1,5 @@
 import { useState, type FormEvent } from "react";
-import {
-  ChartNoAxesColumn,
-  TextCursorInput,
-  ChevronDown,
-  ArrowRight,
-  RotateCcw,
-} from "lucide-react";
+import { ChartNoAxesColumn, TextCursorInput, FileSearch } from "lucide-react";
 import { api, type Example, type Report } from "./api";
 import { ErrorMessage, Pending, Results } from "./Results";
 
@@ -23,7 +17,7 @@ export function Evaluator({
   const [record, set] = useState<{ report: Report; rules?: string[] }>();
   const result = record?.rules === custom ? record?.report : undefined;
   const [error, fail] = useState("");
-  const [local, useLocal] = useState(false);
+
   const [busy, wait] = useState(false);
   function update(q: string, a: string) {
     ask(q);
@@ -50,7 +44,7 @@ export function Evaluator({
         report: await api<Report>("evaluate", {
           question,
           answer,
-          ...(local ? { local: true } : {}),
+
           additions: custom?.length ? custom : undefined,
         }),
         rules: custom,
@@ -68,7 +62,7 @@ export function Evaluator({
           <TextCursorInput />
           <h2>Evaluation input</h2>
           <div className="pick ml-auto">
-            Load example <ChevronDown size={15} />
+            Load example
             <select
               aria-label="Load example"
               value=""
@@ -117,17 +111,10 @@ export function Evaluator({
               className="secondary"
               onClick={() => update("", "")}
             >
-              <RotateCcw size={16} />
               Clear
             </button>
-            <button className="primary flex-1">
-              {busy ? (
-                <Pending />
-              ) : (
-                <>
-                  Evaluate <ArrowRight size={19} />
-                </>
-              )}
+            <button className="primary flex-1" disabled={!live}>
+              {busy ? <Pending /> : <>Evaluate</>}
             </button>
           </div>
         </fieldset>
@@ -136,14 +123,8 @@ export function Evaluator({
         <div className="panelTitle">
           <ChartNoAxesColumn />
           <h2>Evaluation results</h2>
-          <small className="ml-auto signal">
-            {busy
-              ? "Running"
-              : result
-                ? result.mode === "live"
-                  ? "Live"
-                  : "Local"
-                : "Standby"}
+          <small className="ml-auto">
+            {busy ? "Verifying…" : result ? "Verified by AI" : ""}
           </small>
         </div>
         {result ? (
@@ -152,12 +133,8 @@ export function Evaluator({
           </div>
         ) : (
           <div className="empty">
-            <div className="pixelArt" aria-hidden>
-              <i />
-              <i />
-              <i />
-              <i />
-              <img src="/mark.svg" alt="" />
+            <div className="documentIcon">
+              <FileSearch size={38} strokeWidth={1.5} />
             </div>
             <h3>
               {busy
@@ -176,29 +153,14 @@ export function Evaluator({
           </div>
         )}
       </section>
-      <div className="bottomLine lg:col-span-2">
-        {live && (
-          <label className="localSwitch">
-            <input
-              type="checkbox"
-              checked={local}
-              disabled={busy}
-              onChange={(e) => {
-                useLocal(e.target.checked);
-                update(question, answer);
-              }}
-            />
-            Instant local check
-          </label>
-        )}
+      <div className="lg:col-span-2">
         <p className="note">
-          {live && !local
-            ? "Live mode sends the answer and policy to OpenRouter."
-            : "Offline mode uses local rules."}{" "}
-          The question is for context only.{" "}
+          {live
+            ? "OpenRouter evaluates the answer against the policy. The question is for context only."
+            : "AI verification requires an OpenRouter model and API key."}{" "}
           {custom?.length
             ? "Includes " + custom.length + " of your rules."
-            : ""}
+            : ""}{" "}
         </p>
       </div>
     </div>

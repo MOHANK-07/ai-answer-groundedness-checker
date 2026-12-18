@@ -25,7 +25,12 @@ class State(TypedDict, total=False):
 
 
 def check(
-    request: Request, judge=offline, *, sleep=time.sleep, max_attempts=3
+    request: Request,
+    judge=offline,
+    *,
+    sleep=time.sleep,
+    max_attempts=3,
+    require_explanation=False,
 ) -> Report:
     claims, policy = prepare(request)
 
@@ -34,10 +39,13 @@ def check(
         try:
             batch = judge(state["claims"], state["policy"])
             findings = validate(batch, state["claims"], state["policy"])
+            explanation = checked_explanation(batch, claims, policy)
+            if require_explanation and not explanation:
+                raise Retry("invalid model output")
             return {
                 "attempt": attempt,
                 "findings": findings,
-                "explanation": checked_explanation(batch, claims, policy),
+                "explanation": explanation,
             }
         except Retry as err:
             reason, delay = err.reason, err.delay

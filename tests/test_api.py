@@ -2,6 +2,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 from grounded import CheckError, Request, check
+from grounded.checker import offline
+from grounded.models import ModelBatch
 from grounded_api import service
 from grounded_api.main import app
 
@@ -9,20 +11,30 @@ client = TestClient(app, raise_server_exceptions=False)
 
 
 @pytest.fixture(autouse=True)
-def offline(monkeypatch):
-    monkeypatch.setenv("GROUNDCHECK_OFFLINE", "1")
+def fake_provider(monkeypatch):
+    def judge(claims, policy):
+        return ModelBatch(
+            decisions=offline(claims, policy).decisions,
+            explanation="Simulated model explanation.",
+        )
+
+    monkeypatch.setattr(service.OpenRouter, "configured", lambda **kwargs: judge)
+    return judge
 
 
-def test_policy_and_report():
+def test_policy_and_report(fake_provider):
     assert client.get("/api/policy").json()["rules"] == service.policy().splitlines()
     answer = "Refunds take 2 business days."
     result = client.post(
         "/api/evaluate", json={"question": "When?", "answer": answer}
     ).json()
-    assert result.pop("mode") == "offline"
+    assert result.pop("mode") == "live"
     assert result.pop("overall") == "Contradicted"
     assert (
-        result == check(Request(reference=service.policy(), answer=answer)).model_dump()
+        result
+        == check(
+            Request(reference=service.policy(), answer=answer), fake_provider
+        ).model_dump()
     )
 
 
@@ -60,7 +72,7 @@ def test_invalid(data):
     "error,status", [(CheckError("private"), 502), (RuntimeError("private"), 500)]
 )
 def test_errors(monkeypatch, error, status):
-    def fail(*_):
+    def fail(*_, **kwargs):
         raise error
 
     monkeypatch.setattr(service, "check", fail)
@@ -104,7 +116,7 @@ def test_invalid_additions(rules):
 @pytest.mark.parametrize(
     "cause", ["timeout", "rate limit", "network failure", "inconsistent evidence"]
 )
-def test_manual_fallback_is_distinct_from_live_test(monkeypatch, cause):
+def test_no_score_on_model_failure(monkeypatch, cause):
     attempts = []
 
     def rejected(*args):
@@ -118,11 +130,45 @@ def test_manual_fallback_is_distinct_from_live_test(monkeypatch, cause):
     monkeypatch.setattr(service, "mode", lambda: "live")
     monkeypatch.setattr(service.OpenRouter, "configured", lambda **kwargs: rejected)
     data = {"question": "When?", "answer": "Refunds take 7 business days."}
-    result = client.post("/api/evaluate", json=data).json()
-    assert len(attempts) == 1
-    assert result["mode"] == "offline" and result["notice"]
-    assert result["groundedness_percent"] == 100
-    assert client.post("/api/test-cases/supported/run").status_code == 502
+    for path in ("/api/evaluate", "/api/test-cases/supported/run"):
+        response = client.post(path, json=data)
+        assert response.status_code == 502
+        assert set(response.json()) == {"detail"}
     assert len(attempts) == 2
-    local = client.post("/api/evaluate", json={**data, "local": True}).json()
-    assert local["mode"] == "offline" and "notice" not in local and len(attempts) == 2
+    assert client.post("/api/evaluate", json={**data, "local": True}).status_code == 422
+
+
+def test_missing_config(monkeypatch):
+    def missing(**kwargs):
+        raise CheckError("Set OPENROUTER_MODEL and OPENROUTER_API_KEY.")
+
+    monkeypatch.setattr(service.OpenRouter, "configured", missing)
+    assert client.get("/api/health").json()["mode"] == "unavailable"
+    assert (
+        client.post(
+            "/api/evaluate", json={"question": "When?", "answer": "Today."}
+        ).status_code
+        == 502
+    )
+
+
+def test_day_in_window(monkeypatch):
+    def judge(claims, policy):
+        assert len(claims) == 3
+        return ModelBatch(
+            decisions=[
+                {"claim_id": i, "evidence_id": 0, "verdict": v}
+                for i, v in enumerate(["SUPPORTED", "SUPPORTED", "CONTRADICTED"])
+            ],
+            explanation="The timing is correct but only unused lamps qualify.",
+        )
+
+    monkeypatch.setattr(service.OpenRouter, "configured", lambda **kwargs: judge)
+    response = client.post(
+        "/api/evaluate",
+        json={
+            "question": "Can I return my product, its day 29?",
+            "answer": "yeah u can return the product in 29 days, we give 30 days return, with used product.",
+        },
+    )
+    assert response.json()["groundedness_percent"] == 66.67

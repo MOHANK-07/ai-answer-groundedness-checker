@@ -10,7 +10,6 @@ class Submission(BaseModel):
     ]
     answer: Annotated[str, StringConstraints(min_length=1, max_length=4000)]
 
-    local: bool = False
     additions: list[
         Annotated[
             str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)

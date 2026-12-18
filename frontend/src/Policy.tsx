@@ -1,11 +1,5 @@
 import { useState, type FormEvent } from "react";
-import {
-  LockKeyhole,
-  Plus,
-  Trash2,
-  ArrowRight,
-  NotebookPen,
-} from "lucide-react";
+import { LockKeyhole, Plus, Trash2, NotebookPen } from "lucide-react";
 import { ErrorMessage } from "./Results";
 
 const key = "groundcheck.rules.v1";
@@ -133,7 +127,7 @@ export function Policy({
               Add rule
             </button>
             <a className="secondary flex items-center" href="#evaluator">
-              Evaluate answer <ArrowRight size={16} />
+              Evaluate answer
             </a>
           </div>
         </form>

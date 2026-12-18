@@ -13,7 +13,7 @@ const item = {
   expected_percent: 100,
 };
 const report = {
-  mode: "offline",
+  mode: "live",
   groundedness_percent: 0,
   overall: "Unsupported",
   score_explanation: "No supporting rule.",
@@ -29,7 +29,7 @@ afterEach(() => {
 it("prevents empty input, loads a fixture and sends only two fields", async () => {
   const fetch = vi.fn().mockResolvedValue(Response.json(report));
   vi.stubGlobal("fetch", fetch);
-  render(<Evaluator cases={[item]} live={false} />);
+  render(<Evaluator cases={[item]} live />);
   const submit = screen.getByText("Evaluate");
   fireEvent.click(submit);
   expect(fetch).not.toHaveBeenCalled();
@@ -77,27 +77,22 @@ it("distinguishes missing evidence from missing facts", () => {
   expect(screen.getByText(/No supporting evidence/)).toBeTruthy();
 });
 
-it("identifies the fallback and keeps the submitted text", async () => {
-  const fetch = vi
-    .fn()
-    .mockResolvedValueOnce(
-      Response.json({
-        ...report,
-        notice: "The model’s citations did not pass verification.",
-      }),
-    )
-    .mockResolvedValueOnce(Response.json(report));
-  vi.stubGlobal("fetch", fetch);
+it("keeps the answer without issuing a score after a failed AI request", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi
+      .fn()
+      .mockResolvedValue(
+        Response.json({ detail: "AI unavailable" }, { status: 502 }),
+      ),
+  );
   render(<Evaluator cases={[item]} live />);
   fireEvent.change(screen.getByLabelText("Load example"), {
     target: { value: item.name },
   });
   fireEvent.click(screen.getByText("Evaluate"));
-  await screen.findByText("Local result");
+  await screen.findByText("AI unavailable");
   expect(screen.getByDisplayValue(item.answer)).toBeTruthy();
-  fireEvent.click(screen.getByLabelText("Instant local check"));
-  fireEvent.click(screen.getByText("Evaluate"));
-  expect(JSON.parse(fetch.mock.calls[1][1].body).local).toBe(true);
-  await screen.findByText(report.score_explanation);
-  expect(screen.queryByText("Local result")).toBeNull();
+  expect(screen.queryByText("0%")).toBeNull();
+  expect(screen.queryByRole("checkbox")).toBeNull();
 });
