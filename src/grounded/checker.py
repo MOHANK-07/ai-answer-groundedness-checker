@@ -101,10 +101,42 @@ def prepare(request: Request):
     return claims, policy
 
 
-def summarize(request, findings):
+def checked_explanation(batch, claims, policy):
+    """Reject obvious score overrides and invented numbers in model prose."""
+    text = getattr(batch, "explanation", "").strip()
+    if (
+        not text
+        or len(text) > 600
+        or re.search(r"%|\b(?:score|percent|groundedness)\b", text, re.I)
+    ):
+        return ""
+    numbers = r"\d+(?:[.,]\d+)*"
+    if not set(re.findall(numbers, text)) <= set(
+        re.findall(numbers, " ".join(claims + policy))
+    ):
+        return ""
+    return " ".join(text.split())
+
+
+def summarize(request, findings, explanation=""):
     supported = [normalize(f.claim) for f in findings if f.verdict == "SUPPORTED"]
+    score = round(len(supported) / len(findings), 4)
+    percent = round(score * 100, 2)
+    if not explanation:
+        reasons = {
+            "SUPPORTED": "matches the policy",
+            "CONTRADICTED": "conflicts with the policy",
+            "UNSUPPORTED": "lacks supporting evidence",
+            "OFF_TOPIC": "is unrelated to the policy",
+        }
+        explanation = " ".join(
+            f"Claim {i} {reasons[f.verdict]}." for i, f in enumerate(findings, 1)
+        )
+    summary = f"The policy supports {len(supported)} of {len(findings)} {'claim' if len(findings) == 1 else 'claims'} ({percent:g}%)."
     return Report(
         claims=findings,
-        groundedness=round(len(supported) / len(findings), 4),
+        groundedness=score,
+        groundedness_percent=percent,
+        score_explanation=f"{summary} {explanation}",
         missing_facts=[f for f in request.required if normalize(f) not in supported],
     )

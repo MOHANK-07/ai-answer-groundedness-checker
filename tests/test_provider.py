@@ -12,8 +12,8 @@ REQ = Request(reference=POLICY, answer=POLICY)
 GOOD = {"claim_id": 0, "verdict": "SUPPORTED", "evidence_id": 0}
 
 
-def response(*items):
-    content = json.dumps({"decisions": items})
+def response(*items, explanation="The refund time matches the policy."):
+    content = json.dumps({"decisions": items, "explanation": explanation})
     return httpx.Response(
         200,
         json={"choices": [{"finish_reason": "stop", "message": {"content": content}}]},
@@ -119,3 +119,20 @@ def test_negation_guard():
     request = Request(reference="Returns are not free.", answer="Returns are free.")
     with pytest.raises(CheckError, match="No score"):
         check(request, client(lambda _: response(GOOD)), sleep=lambda _: None)
+
+
+def test_model_explains_calculated_score():
+    reason = "The policy confirms the 7 business day refund period."
+    result = check(REQ, client(lambda _: response(GOOD, explanation=reason)))
+    assert (
+        result.score_explanation == f"The policy supports 1 of 1 claim (100%). {reason}"
+    )
+
+
+@pytest.mark.parametrize(
+    "reason", ["", "The score is 0%.", "Refunds take 99 days.", "x" * 601]
+)
+def test_unsafe_explanation_falls_back_without_changing_score(reason):
+    result = check(REQ, client(lambda _: response(GOOD, explanation=reason)))
+    assert result.groundedness_percent == 100
+    assert result.score_explanation.endswith("Claim 1 matches the policy.")

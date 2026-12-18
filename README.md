@@ -81,3 +81,7 @@ uv run --locked python -m grounded --reference data/policies/returns.txt --answe
 ```
 
 Append `--live` to verify with OpenRouter. The percentage counts supported claims out of all evaluated claims. It does not measure how completely the answer addresses the question.
+
+## Why the answer earned its score
+
+Each report ends with `groundedness_percent` and `score_explanation`. Python computes the supported fraction. In live mode the model explains the verdicts in the same request. Explanations are commentary and can contain errors. Check the cited policy excerpts. Offline mode uses a claim-by-claim summary, which also serves as a fallback for blank or overly long explanations, explicit score language or unfamiliar numbers.

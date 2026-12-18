@@ -79,7 +79,6 @@ def main():
                 {
                     "question": args.question.strip(),
                     "answer": req.answer.strip(),
-                    "groundedness_percent": round(result.groundedness * 100, 2),
                     **result.model_dump(),
                 },
                 indent=2,

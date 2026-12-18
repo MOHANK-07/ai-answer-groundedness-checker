@@ -41,6 +41,10 @@ class Batch(Strict):
     decisions: list[Decision]
 
 
+class ModelBatch(Batch):
+    explanation: str
+
+
 class Finding(Strict):
     claim: str
     verdict: Verdict
@@ -49,8 +53,10 @@ class Finding(Strict):
 
 class Report(Strict):
     claims: list[Finding]
-    groundedness: float
     missing_facts: list[str]
+    groundedness: float
+    groundedness_percent: float
+    score_explanation: str
 
 
 class CheckError(Exception):

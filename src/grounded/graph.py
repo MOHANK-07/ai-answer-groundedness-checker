@@ -7,7 +7,7 @@ from typing import TypedDict
 from langgraph.graph import END, START, StateGraph
 from langsmith import tracing_context
 
-from .checker import offline, prepare, summarize, validate
+from .checker import checked_explanation, offline, prepare, summarize, validate
 from .models import CheckError, Finding, Report, Request
 from .provider import Retry
 
@@ -21,6 +21,7 @@ class State(TypedDict, total=False):
     attempt: int
     findings: list[Finding]
     report: Report
+    explanation: str
 
 
 def check(request: Request, judge=offline, *, sleep=time.sleep) -> Report:
@@ -31,7 +32,11 @@ def check(request: Request, judge=offline, *, sleep=time.sleep) -> Report:
         try:
             batch = judge(state["claims"], state["policy"])
             findings = validate(batch, state["claims"], state["policy"])
-            return {"attempt": attempt, "findings": findings}
+            return {
+                "attempt": attempt,
+                "findings": findings,
+                "explanation": checked_explanation(batch, claims, policy),
+            }
         except Retry as err:
             reason, delay = err.reason, err.delay
         except ValueError:
@@ -43,7 +48,11 @@ def check(request: Request, judge=offline, *, sleep=time.sleep) -> Report:
         return {"attempt": attempt}
 
     def report(state: State):
-        return {"report": summarize(state["request"], state["findings"])}
+        return {
+            "report": summarize(
+                state["request"], state["findings"], state["explanation"]
+            )
+        }
 
     graph = StateGraph(State)
     graph.add_node("verify", verify)
