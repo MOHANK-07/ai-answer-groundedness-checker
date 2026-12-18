@@ -1,6 +1,9 @@
+import os
+from collections import deque
 from pathlib import Path
+from time import monotonic
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
@@ -13,9 +16,33 @@ from . import service
 from .schemas import Submission
 
 app = FastAPI(title="GroundCheck")
-app.add_middleware(
-    TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"]
-)
+hostname = os.getenv("RENDER_EXTERNAL_HOSTNAME")
+hosts = ["localhost", "127.0.0.1", "testserver"]
+if hostname:
+    hosts.append(hostname)
+app.add_middleware(TrustedHostMiddleware, allowed_hosts=hosts)
+
+# Shared quota for the single free web instance. No input or IP storage.
+requests = deque()
+
+
+@app.middleware("http")
+async def protect_quota(request: Request, call_next):
+    if hostname and request.method == "POST" and request.url.path.startswith("/api/"):
+        if (
+            request.headers.get("content-type", "").split(";")[0].strip()
+            != "application/json"
+        ):
+            return JSONResponse({"detail": "Send a JSON request."}, 415)
+        now = monotonic()
+        while requests and now - requests[0] >= 60:
+            requests.popleft()
+        if len(requests) >= 10:
+            return JSONResponse(
+                {"detail": "The demo is busy. Try again in a minute."}, 429
+            )
+        requests.append(now)
+    return await call_next(request)
 
 
 @app.exception_handler(RequestValidationError)

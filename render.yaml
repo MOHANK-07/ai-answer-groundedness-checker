@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: ground-check
+    runtime: python
+    plan: free
+    buildCommand: npm --prefix frontend ci --include=dev && npm --prefix frontend run build && uv sync --locked --no-dev --extra web
+    startCommand: .venv/bin/uvicorn grounded_api.main:app --host 0.0.0.0 --port $PORT --no-access-log
+    healthCheckPath: /api/health
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.12"
+      - key: NODE_VERSION
+        value: "22.22.0"
+      - key: OPENROUTER_MODEL
+        value: "z-ai/glm-5.3:free"
+      - key: OPENROUTER_API_KEY
+        sync: false

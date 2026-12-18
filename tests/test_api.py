@@ -172,3 +172,19 @@ def test_day_in_window(monkeypatch):
         },
     )
     assert response.json()["groundedness_percent"] == 66.67
+
+
+def test_render_quota_and_content_type(monkeypatch):
+    import importlib
+
+    module = importlib.import_module("grounded_api.main")
+    monkeypatch.setattr(module, "hostname", "example.onrender.com")
+    from collections import deque
+
+    monkeypatch.setattr(module, "requests", deque())
+    url = "/api/test-cases/supported/run"
+    assert client.post(url).status_code == 415
+    for _ in range(10):
+        assert client.post(url, json={}).status_code == 200
+    assert client.post(url, json={}).status_code == 429
+    assert client.get("/api/health").status_code == 200

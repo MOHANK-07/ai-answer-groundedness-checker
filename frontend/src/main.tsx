@@ -22,7 +22,7 @@ const tabs = [
     hash: "evaluator",
     name: "Evaluator",
     icon: ScanLine,
-    title: "Answer evaluator",
+    title: "Answer Evaluator",
     sub: "Check how well an AI answer is supported by the reference policy.",
   },
   {

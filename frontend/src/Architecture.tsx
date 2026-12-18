@@ -30,7 +30,7 @@ export function Architecture() {
       icon: MessagesSquare,
       title: "Enter an answer",
       tool: "React",
-      text: "Enter the customer’s question and the AI answer. Only the answer is scored. The question stays on the local server and browser.",
+      text: "Enter the customer’s question and the AI answer. Only the answer is scored. The question is sent to Ground Check for context and stays out of the model request.",
     },
     {
       icon: FileCheck2,

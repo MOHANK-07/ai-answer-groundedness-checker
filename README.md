@@ -21,11 +21,19 @@ Open [GroundCheck](http://127.0.0.1:8000). After the initial build, only the las
 
 Groundedness is supported answer claims divided by all answer claims, multiplied by 100. The number of policy rules does not enter the calculation. For example, one supported claim out of four earns 25%. The splitter recognizes common independent clauses even when joined with a comma. Complex phrasing can still be ambiguous. The model is instructed to give earlier policy rules priority, but semantic conflicts between custom and built-in rules may be missed. Avoid adding conflicting rules.
 
-The web app requires OpenRouter credentials and a model in the project root. Manual evaluations and built-in tests use AI only. The server validates the model’s citations and explanation before scoring. A failed model request returns an error without a score. Live requests may incur charges. The CLI still offers its separate offline demo. Keep this local app on loopback. It has no user authentication. Never place API keys in the frontend.
+The web app requires OpenRouter credentials and a model in the project root. Manual evaluations and built-in tests use AI only. The server validates the model’s citations and explanation before scoring. A failed model request returns an error without a score. Live requests may incur charges. The CLI still offers its separate offline demo. For local use, keep the server on loopback. The public demo has no authentication. Never place API keys in the frontend.
 
 FastAPI exposes GET endpoints at `/api/health`, `/api/policy`, and `/api/test-cases`. POST a JSON object with `question`, `answer` and an optional `additions` array of custom rules to `/api/evaluate` or run a sample with POST `/api/test-cases/{name}/run`. The adapter adds an overall label from the claim verdicts. If some claims are supported, the answer is partially supported. When none are supported, contradictions take precedence over insufficient evidence. The checker supplies all scores and explanations.
 
 Run component tests with `npm --prefix frontend test`. With the app running in live mode and Google Chrome installed, `node frontend/live-check.mjs` exercises a manual example, all three cases, and error handling. It sends fictional examples to OpenRouter. Use `uv run --locked --extra web pytest -q` for Python tests while developing the app.
+
+## Deploy the web app and agent to Render
+
+[Deploy to Render](https://render.com/deploy?repo=https://github.com/MOHANK-07/ai-answer-groundedness-checker)
+
+The Blueprint builds React and runs FastAPI and the LangGraph checker together on one free web service. Set `OPENROUTER_API_KEY` in Render's secret field. The Blueprint pins a free model. Use a dedicated restricted key. Never paste it into the repository. Verify `/api/health` and run a live example after deployment.
+
+Public visitors share a limit of 10 API submissions per minute per instance and can consume the free model quota. Free instances sleep after inactivity, so the first request can be slow. Use fictional examples. The hosted server receives the question, answer and additional rules. Only the answer claims and policy go to OpenRouter.
 
 ## Run the seven examples
 

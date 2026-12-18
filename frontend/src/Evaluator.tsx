@@ -14,15 +14,24 @@ export function Evaluator({
 }) {
   const [question, ask] = useState("");
   const [answer, write] = useState("");
-  const [record, set] = useState<{ report: Report; rules?: string[] }>();
-  const result = record?.rules === custom ? record?.report : undefined;
+  const [record, set] = useState<{
+    report: Report;
+    rules?: string[];
+    question: string;
+    answer: string;
+  }>();
+  const result = record?.report;
+  const changed =
+    record &&
+    (record.question !== question ||
+      record.answer !== answer ||
+      record.rules !== custom);
   const [error, fail] = useState("");
 
   const [busy, wait] = useState(false);
   function update(q: string, a: string) {
     ask(q);
     write(a);
-    set(undefined);
     fail("");
   }
   async function evaluate(e: FormEvent) {
@@ -47,6 +56,8 @@ export function Evaluator({
 
           additions: custom?.length ? custom : undefined,
         }),
+        question,
+        answer,
         rules: custom,
       });
     } catch (e) {
@@ -124,11 +135,23 @@ export function Evaluator({
           <ChartNoAxesColumn />
           <h2>Evaluation results</h2>
           <small className="ml-auto">
-            {busy ? "Verifying…" : result ? "Verified by AI" : ""}
+            {busy
+              ? "Verifying…"
+              : changed
+                ? "Previous evaluation"
+                : result
+                  ? "Verified by AI"
+                  : ""}
           </small>
         </div>
         {result ? (
           <div className="pad">
+            {changed && (
+              <p role="status" className="mb-4 text-sm">
+                This score is from your previous submission. Select Evaluate to
+                check your changes.
+              </p>
+            )}
             <Results result={result} />
           </div>
         ) : (

@@ -43,7 +43,8 @@ it("prevents empty input, loads a fixture and sends only two fields", async () =
     answer: item.answer,
   });
   fireEvent.click(screen.getByText("Clear"));
-  expect(screen.queryByText("No supporting rule.")).toBeNull();
+  expect(screen.getByText("No supporting rule.")).toBeTruthy();
+  expect(screen.getByText("Previous evaluation")).toBeTruthy();
 });
 it("recovers from a provider error", async () => {
   vi.stubGlobal(
@@ -95,4 +96,33 @@ it("keeps the answer without issuing a score after a failed AI request", async (
   expect(screen.getByDisplayValue(item.answer)).toBeTruthy();
   expect(screen.queryByText("0%")).toBeNull();
   expect(screen.queryByRole("checkbox")).toBeNull();
+});
+
+it("keeps the previous report through edits until the next valid submission", async () => {
+  const fetch = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json(report))
+    .mockResolvedValueOnce(
+      Response.json({ ...report, score_explanation: "Updated result" }),
+    );
+  vi.stubGlobal("fetch", fetch);
+  const view = render(<Evaluator cases={[item]} live />);
+  const button = screen.getByText("Evaluate");
+  fireEvent.change(screen.getByLabelText("Load example"), {
+    target: { value: item.name },
+  });
+  fireEvent.click(button);
+  await screen.findByText(report.score_explanation);
+  fireEvent.change(screen.getByDisplayValue(item.answer), {
+    target: { value: "New answer" },
+  });
+  fireEvent.change(screen.getByDisplayValue(item.question), {
+    target: { value: "New question" },
+  });
+  view.rerender(<Evaluator cases={[item]} live custom={["New rule."]} />);
+  expect(screen.getByText(report.score_explanation)).toBeTruthy();
+  expect(fetch).toHaveBeenCalledTimes(1);
+  fireEvent.click(button);
+  expect(screen.queryByText(report.score_explanation)).toBeNull();
+  await screen.findByText("Updated result");
 });
