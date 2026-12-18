@@ -1,0 +1,68 @@
+"""LangGraph runs a bounded verify/validate loop before releasing any score."""
+
+import logging
+import time
+from typing import TypedDict
+
+from langgraph.graph import END, START, StateGraph
+from langsmith import tracing_context
+
+from .checker import offline, prepare, summarize, validate
+from .models import CheckError, Finding, Report, Request
+from .provider import Retry
+
+log = logging.getLogger("grounded")
+
+
+class State(TypedDict, total=False):
+    request: Request
+    claims: list[str]
+    policy: list[str]
+    attempt: int
+    findings: list[Finding]
+    report: Report
+
+
+def check(request: Request, judge=offline, *, sleep=time.sleep) -> Report:
+    claims, policy = prepare(request)
+
+    def verify(state: State):
+        attempt = state["attempt"] + 1
+        try:
+            batch = judge(state["claims"], state["policy"])
+            findings = validate(batch, state["claims"], state["policy"])
+            return {"attempt": attempt, "findings": findings}
+        except Retry as err:
+            reason, delay = err.reason, err.delay
+        except ValueError:
+            reason, delay = "inconsistent evidence", 0
+        log.warning("attempt=%d status=%s", attempt, reason)
+        if attempt >= 3 or judge is offline:
+            raise CheckError(f"Cannot verify claims ({reason}). No score issued.")
+        sleep(max(2 ** (attempt - 1), delay))
+        return {"attempt": attempt}
+
+    def report(state: State):
+        return {"report": summarize(state["request"], state["findings"])}
+
+    graph = StateGraph(State)
+    graph.add_node("verify", verify)
+    graph.add_node("report", report)
+    graph.add_edge(START, "verify")
+    graph.add_conditional_edges(
+        "verify",
+        lambda s: "report" if s.get("findings") else "verify",
+        ["report", "verify"],
+    )
+    graph.add_edge("report", END)
+    try:
+        with tracing_context(enabled=False):
+            result = graph.compile().invoke(
+                {"request": request, "claims": claims, "policy": policy, "attempt": 0}
+            )
+        log.info("completed claims=%d attempts=%d", len(claims), result["attempt"])
+        return result["report"]
+    except CheckError:
+        raise
+    except Exception:
+        raise CheckError("Unexpected verification failure. No score issued.") from None

@@ -1,0 +1,110 @@
+"""A conservative offline baseline and shared checks for model decisions."""
+
+import re
+
+from .models import Batch, CheckError, Decision, Finding, Report, Request
+
+
+def split(text: str, *, policy=False) -> list[str]:
+    boundary = r"[;\n]+|(?<=[.!?])\s+"
+    if not policy:
+        boundary += r"|,\s+(?:and|but)\s+"
+    parts = re.split(boundary, text, flags=re.IGNORECASE)
+    return [p.strip() for p in parts if any(c.isalnum() for c in p)]
+
+
+def normalize(text):
+    return " ".join(text.lower().split()).rstrip(".!")
+
+
+def terms(text):
+    return {
+        w.removesuffix("s") if len(w) > 3 else w
+        for w in re.findall(r"[a-z]+", text.lower())
+    } - set("a an and are be by can for has in is may of on the to within".split())
+
+
+def conflict(a, b):
+    # Only compare simple, fixed durations in an otherwise identical sentence.
+    duration = r"^refunds take (\d+) business days$"
+    x, y = re.match(duration, a), re.match(duration, b)
+    if x and y and x[1].lstrip("0") != y[1].lstrip("0"):
+        return True
+    return any(
+        " cannot " in s and s.replace(" cannot ", " can ") == t
+        for s, t in ((a, b), (b, a))
+    )
+
+
+def offline(claims, policy):
+    def decide(i, claim):
+        a = normalize(claim)
+        for j, line in enumerate(policy):
+            if a == normalize(line):
+                return Decision(claim_id=i, verdict="SUPPORTED", evidence_id=j)
+        for j, line in enumerate(policy):
+            if conflict(a, normalize(line)):
+                return Decision(claim_id=i, verdict="CONTRADICTED", evidence_id=j)
+        related = any(terms(claim) & terms(line) for line in policy)
+        return Decision(
+            claim_id=i,
+            verdict="UNSUPPORTED" if related else "OFF_TOPIC",
+            evidence_id=None,
+        )
+
+    return Batch(decisions=[decide(i, c) for i, c in enumerate(claims)])
+
+
+def quantities(text):
+    return re.findall(
+        r"\d+(?:[.,–-]\d+)*(?:%|\s+(?:business )?(?:days?|hours?|weeks?|months?))?",
+        text.lower(),
+    )
+
+
+def polarity(text):
+    return bool(re.search(r"\b(?:no|not|never|cannot|without)\b|n['’]t\b", text))
+
+
+def validate(batch, claims, policy):
+    if [d.claim_id for d in batch.decisions] != list(range(len(claims))):
+        raise ValueError("Missing, reordered or duplicate claims")
+    results = []
+    for d, claim in zip(batch.decisions, claims, strict=True):
+        j = d.evidence_id
+        evidence = None
+        if d.verdict in ("SUPPORTED", "CONTRADICTED"):
+            if j is None or not 0 <= j < len(policy):
+                raise ValueError("Missing citation")
+            evidence = policy[j]
+            a, b = normalize(claim), normalize(evidence)
+            if a != b and not terms(a) & terms(b):
+                raise ValueError("Unrelated citation")
+            if d.verdict == "SUPPORTED" and (
+                conflict(a, b)
+                or polarity(a) != polarity(b)
+                or not set(quantities(a)) <= set(quantities(b))
+            ):
+                raise ValueError("Conflicting evidence")
+            if d.verdict == "CONTRADICTED" and a == b:
+                raise ValueError("Identical evidence")
+        elif j is not None:
+            raise ValueError("Unexpected citation")
+        results.append(Finding(claim=claim, verdict=d.verdict, evidence=evidence))
+    return results
+
+
+def prepare(request: Request):
+    claims, policy = split(request.answer), split(request.reference, policy=True)
+    if not 1 <= len(claims) <= 40 or not 1 <= len(policy) <= 300:
+        raise CheckError("Expected 1–40 claims and 1–300 policy statements.")
+    return claims, policy
+
+
+def summarize(request, findings):
+    supported = [normalize(f.claim) for f in findings if f.verdict == "SUPPORTED"]
+    return Report(
+        claims=findings,
+        groundedness=round(len(supported) / len(findings), 4),
+        missing_facts=[f for f in request.required if normalize(f) not in supported],
+    )

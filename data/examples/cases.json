@@ -1,0 +1,9 @@
+[
+  {"name":"supported","answer":"The customer pays return postage.","expected":["SUPPORTED"]},
+  {"name":"unsupported","answer":"Lamp returns earn store credit.","expected":["UNSUPPORTED"]},
+  {"name":"mixed","answer":"Refunds take 7 business days. Lamp returns earn store credit.","expected":["SUPPORTED","UNSUPPORTED"]},
+  {"name":"conflict","answer":"Refunds take 2 business days.","expected":["CONTRADICTED"]},
+  {"name":"unrelated","answer":"Saturn has rings.","expected":["OFF_TOPIC"]},
+  {"name":"negation","answer":"Engraved lamps can be returned.","expected":["CONTRADICTED"]},
+  {"name":"missing","answer":"Refunds take 7 business days.","required":["The customer pays return postage."],"expected":["SUPPORTED"]}
+]
