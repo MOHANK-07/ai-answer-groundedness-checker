@@ -71,3 +71,21 @@ Tests exercise the seven labeled examples, invalid inputs, evidence checks, prom
 Use short English statements. Compound claims and exceptions can be split incorrectly. Offline matching misses paraphrases and many contradictions. A valid citation can still be irrelevant or omit an eligibility condition. Negation and number guards can reject valid paraphrases. Prompt separation reduces injection risk but cannot guarantee correct reasoning. Review consequential decisions manually.
 
 Next I would label examples that change one condition at a time, then compare false support rates for the two modes. A claim that extends a premium-only benefit to all customers would be a priority case.
+
+## Test the agent in LangSmith Studio
+
+Create a private `.env` from `.env.example` if you do not already have one. From the repository root run
+
+```sh
+uv run --locked --group studio langgraph dev
+```
+
+Open [Studio](https://smith.langchain.com/studio/?baseUrl=http://127.0.0.1:2024), select **AI Answer Groundedness Checker** and start a fresh thread. Choose one of the 12 samples in [data/answers](data/answers), leave the answer blank, and submit. Try this input in JSON mode.
+
+```json
+{"sample":"12_combined","live":false}
+```
+
+Expect four claims and a score of 0.25. Switch `live` on to use OpenRouter. Paste your own answer to override the sample. The reference defaults to the lamp policy. Example 10 also checks for omitted postage information. Use a new thread for each independent test.
+
+Studio runs on your machine and may store history locally. To save Studio traces in LangSmith, set `LANGSMITH_API_KEY`, `LANGSMITH_PROJECT` and `LANGSMITH_TRACING=true` in the private file, then restart the server. Traces include inputs and outputs even in offline evaluation mode. Use fictional data. Set tracing to false and restart to disable cloud logging. The standalone CLI still disables tracing.
